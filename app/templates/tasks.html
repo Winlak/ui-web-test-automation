@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Мои задачи · TaskForge</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/tasks">TaskForge</a>
+      <div class="user-controls">
+        <span aria-label="Текущий пользователь">Анна</span>
+        <button id="logout-button" class="button button--link">Выйти</button>
+      </div>
+    </header>
+    <main class="app-shell">
+      <section class="task-panel" aria-labelledby="tasks-title">
+        <div class="section-heading">
+          <div>
+            <h1 id="tasks-title">Мои задачи</h1>
+            <p>Задачи команды и личные рабочие договорённости.</p>
+          </div>
+          <button id="new-task-button" class="button button--primary">Новая задача</button>
+        </div>
+        <div id="tasks-empty" class="empty-state" hidden>Задач пока нет. Создайте первую.</div>
+        <div class="task-table" role="table" aria-label="Список задач">
+          <div class="task-table__head" role="row">
+            <span role="columnheader">Название</span>
+            <span role="columnheader">Описание</span>
+            <span role="columnheader">Приоритет</span>
+            <span role="columnheader">Действия</span>
+          </div>
+          <div id="task-list" role="rowgroup"></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="task-dialog" class="task-dialog" aria-labelledby="dialog-title">
+      <form id="task-form" class="form-stack" novalidate>
+        <div class="dialog-heading">
+          <h2 id="dialog-title">Новая задача</h2>
+          <button id="close-dialog-button" class="icon-button" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <input id="task-id" type="hidden">
+        <label for="task-title">Название</label>
+        <input id="task-title" name="title" maxlength="160" required>
+        <label for="task-description">Описание</label>
+        <textarea id="task-description" name="description" rows="4"></textarea>
+        <label for="task-priority">Приоритет</label>
+        <select id="task-priority" name="priority">
+          <option value="high">Высокий</option>
+          <option value="medium" selected>Средний</option>
+          <option value="low">Низкий</option>
+        </select>
+        <p id="task-error" class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="cancel-task-button" class="button button--secondary" type="button">Отмена</button>
+          <button class="button button--primary" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      const taskList = document.querySelector('#task-list');
+      const taskTable = document.querySelector('.task-table');
+      const emptyState = document.querySelector('#tasks-empty');
+      const dialog = document.querySelector('#task-dialog');
+      const form = document.querySelector('#task-form');
+      const formError = document.querySelector('#task-error');
+      const priorityLabels = {high: 'Высокий', medium: 'Средний', low: 'Низкий'};
+
+      function escapeHtml(value) {
+        const element = document.createElement('span');
+        element.textContent = value;
+        return element.innerHTML;
+      }
+
+      function taskRow(task) {
+        return `<div class="task-row" role="row" data-testid="task-row" data-task-id="${task.id}">
+          <strong role="cell">${escapeHtml(task.title)}</strong>
+          <span class="description" role="cell">${escapeHtml(task.description || '—')}</span>
+          <span role="cell">${priorityLabels[task.priority]}</span>
+          <span class="row-actions" role="cell">
+            <button class="button button--secondary" data-action="edit" type="button">Изменить</button>
+            <button class="button button--danger" data-action="delete" type="button">Удалить</button>
+          </span>
+        </div>`;
+      }
+
+      async function loadTasks() {
+        const response = await fetch('/api/tasks');
+        if (response.status === 401) {
+          window.location.assign('/login');
+          return;
+        }
+        const tasks = await response.json();
+        taskList.innerHTML = tasks.map(taskRow).join('');
+        emptyState.hidden = tasks.length !== 0;
+        taskTable.hidden = tasks.length === 0;
+      }
+
+      function openCreateDialog() {
+        form.reset();
+        document.querySelector('#task-id').value = '';
+        document.querySelector('#dialog-title').textContent = 'Новая задача';
+        formError.hidden = true;
+        dialog.showModal();
+        document.querySelector('#task-title').focus();
+      }
+
+      function openEditDialog(row) {
+        document.querySelector('#task-id').value = row.dataset.taskId;
+        document.querySelector('#dialog-title').textContent = 'Изменить задачу';
+        document.querySelector('#task-title').value = row.querySelector('strong').textContent;
+        document.querySelector('#task-description').value = row.querySelector('.description').textContent === '—'
+          ? '' : row.querySelector('.description').textContent;
+        const priorityText = row.children[2].textContent;
+        document.querySelector('#task-priority').value = Object.keys(priorityLabels)
+          .find(key => priorityLabels[key] === priorityText);
+        formError.hidden = true;
+        dialog.showModal();
+        document.querySelector('#task-title').focus();
+      }
+
+      function closeDialog() {
+        dialog.close();
+      }
+
+      document.querySelector('#new-task-button').addEventListener('click', openCreateDialog);
+      document.querySelector('#close-dialog-button').addEventListener('click', closeDialog);
+      document.querySelector('#cancel-task-button').addEventListener('click', closeDialog);
+
+      taskList.addEventListener('click', async (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const row = button.closest('[data-testid="task-row"]');
+        if (button.dataset.action === 'edit') openEditDialog(row);
+        if (button.dataset.action === 'delete') {
+          const response = await fetch(`/api/tasks/${row.dataset.taskId}`, {method: 'DELETE'});
+          if (response.ok) await loadTasks();
+        }
+      });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        formError.hidden = true;
+        const id = document.querySelector('#task-id').value;
+        const response = await fetch(id ? `/api/tasks/${id}` : '/api/tasks', {
+          method: id ? 'PUT' : 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            title: form.title.value,
+            description: form.description.value,
+            priority: form.priority.value,
+          }),
+        });
+        if (!response.ok) {
+          const payload = await response.json();
+          formError.textContent = payload.detail || 'Не удалось сохранить задачу.';
+          formError.hidden = false;
+          return;
+        }
+        closeDialog();
+        await loadTasks();
+      });
+
+      document.querySelector('#logout-button').addEventListener('click', async () => {
+        await fetch('/api/auth/logout', {method: 'POST'});
+        window.location.assign('/login');
+      });
+
+      loadTasks();
+    </script>
+  </body>
+</html>

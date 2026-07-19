@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход · TaskForge</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body class="auth-page">
+    <main class="login-panel" aria-labelledby="login-title">
+      <a class="brand brand--dark" href="/">TaskForge</a>
+      <h1 id="login-title">Войдите в рабочее пространство</h1>
+      <p class="intro">Локальный стенд для UI-автоматизации.</p>
+      <form id="login-form" class="form-stack" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <button type="submit" class="button button--primary">Войти</button>
+      </form>
+      <p class="hint">Демо-пользователь: aqa@example.com / Password123!</p>
+    </main>
+    <script>
+      const form = document.querySelector('#login-form');
+      const error = document.querySelector('#login-error');
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        error.hidden = true;
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({email: form.email.value, password: form.password.value}),
+        });
+        if (response.ok) {
+          window.location.assign('/tasks');
+          return;
+        }
+        const payload = await response.json();
+        error.textContent = payload.detail || 'Не удалось выполнить вход.';
+        error.hidden = false;
+      });
+    </script>
+  </body>
+</html>

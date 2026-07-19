@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ui-web-test-automation"
+version = "1.0.0"
+description = "UI test automation project built with Pytest and Playwright"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "httpx>=0.27,<1.0",
+    "itsdangerous>=2.2,<3.0",
+    "jinja2>=3.1,<4.0",
+    "python-dotenv>=1.0,<2.0",
+    "sqlalchemy>=2.0,<3.0",
+    "uvicorn[standard]>=0.30,<1.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "allure-pytest>=2.13,<3.0",
+    "playwright>=1.48,<2.0",
+    "pytest>=8.3,<9.0",
+    "pytest-playwright>=0.6,<1.0",
+    "pytest-xdist>=3.6,<4.0",
+]
+dev = [
+    "mypy>=1.13,<2.0",
+    "ruff>=0.8,<1.0",
+]
+
+[tool.setuptools]
+packages = ["app", "tests", "tests.api", "tests.factories", "tests.pages", "tests.pages.components"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --alluredir=allure-results"
+testpaths = ["tests"]
+markers = [
+    "smoke: short critical path checks",
+    "regression: full regression coverage",
+    "auth: authentication and session scenarios",
+    "e2e: end-to-end user flows",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/main.py" = ["B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+exclude = [".venv", "allure-results", "test-results"]
